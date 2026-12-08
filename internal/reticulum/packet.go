@@ -206,6 +206,7 @@ func init() {
 		"rnstransport.remote.management",
 		"rnstransport.discovery.interface",
 		"rnstransport.info.blackhole",
+		"rnstransport.network", // a transport node's network identity
 		"lxmf.delivery",
 		"lxmf.propagation",
 		"nomadnetwork.node",

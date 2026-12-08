@@ -141,6 +141,8 @@ func AppLabel(nameHash []byte) string {
 		return "Remote management"
 	case "rnstransport.info.blackhole":
 		return "Blackhole list"
+	case "rnstransport.network":
+		return "Network identity"
 	case "rrc.hub":
 		return "RRC hub"
 	case "lxst.telephony":

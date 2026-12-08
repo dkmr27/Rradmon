@@ -28,6 +28,7 @@ func TestMoreAppAnnounces(t *testing.T) {
 		{"lxst.telephony", nil, want{"lxst.telephony", "", "LXST telephony"}},
 		{"call.audio", []byte("Alice"), want{"call.audio", "Alice", `MeshChat call · "Alice"`}},
 		{"rnsh", nil, want{"rnsh", "", "rnsh"}},
+		{"rnstransport.network", nil, want{"rnstransport.network", "", "Network identity"}},
 		{"retibbs.bbs", []byte(`{"server_name": "Bench BBS"}`), want{"retibbs.bbs", "Bench BBS", `RetiBBS · "Bench BBS"`}},
 	} {
 		pkt, ident := signedAnnounce(t, c.app, c.data)

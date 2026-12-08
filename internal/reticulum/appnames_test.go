@@ -16,6 +16,7 @@ func TestMoreAppNames(t *testing.T) {
 		{"rncp.receive", "", "rncp", ""},
 		{"rnx.execute", "", "rnx", ""},
 		{"rnsh", "", "rnsh", ""},
+		{"rnstransport.network", "", "Network identity", ""},
 		{"retibbs.bbs", `{"server_name": "Bench BBS"}`, `RetiBBS · "Bench BBS"`, "Bench BBS"},
 	} {
 		nh := NameHash(c.name)
