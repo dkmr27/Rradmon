@@ -8,7 +8,7 @@ well as a live view.
 
 Rradmon only listens. It never transmits on the radio.
 
-Status: early (0.4.0). It runs well on the author's bench; expect rough edges.
+Status: early (0.5.0). It runs well on the author's bench; expect rough edges.
 
 ## How it hears the network
 
