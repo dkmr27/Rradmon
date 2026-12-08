@@ -2,6 +2,7 @@ package reticulum
 
 import (
 	"encoding/hex"
+	"encoding/json"
 	"fmt"
 	"strings"
 	"unicode/utf8"
@@ -142,8 +143,32 @@ func AppLabel(nameHash []byte) string {
 		return "Blackhole list"
 	case "rrc.hub":
 		return "RRC hub"
+	case "lxst.telephony":
+		return "LXST telephony"
+	case "call.audio":
+		return "MeshChat call"
+	case "rncp.receive":
+		return "rncp"
+	case "rnx.execute":
+		return "rnx"
+	case "rnsh":
+		return "rnsh"
+	case "retibbs.bbs":
+		return "RetiBBS"
 	}
 	return ""
+}
+
+// RetiBBSName reads a RetiBBS server's announce app data, JSON
+// {"server_name": "<name>"}, and returns the name, cleaned, or "".
+func RetiBBSName(appData []byte) string {
+	var m struct {
+		ServerName string `json:"server_name"`
+	}
+	if err := json.Unmarshal(appData, &m); err != nil {
+		return ""
+	}
+	return clean(m.ServerName)
 }
 
 // RRCHub is what an rrcd (Reticulum Relay Chat) hub announces: a CBOR map

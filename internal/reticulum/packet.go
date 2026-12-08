@@ -209,7 +209,13 @@ func init() {
 		"lxmf.delivery",
 		"lxmf.propagation",
 		"nomadnetwork.node",
-		"rrc.hub", // Reticulum Relay Chat hubs (rrcd)
+		"rrc.hub",        // Reticulum Relay Chat hubs (rrcd)
+		"lxst.telephony", // LXST voice calls (rnphone, Sideband, Columba)
+		"call.audio",     // Reticulum MeshChat voice calls
+		"rncp.receive",   // rncp file transfer (RNS utility)
+		"rnx.execute",    // rnx remote commands (RNS utility)
+		"rnsh",           // rnsh remote shell
+		"retibbs.bbs",    // RetiBBS bulletin board servers
 	} {
 		wellKnownNames[string(NameHash(n))] = n
 	}

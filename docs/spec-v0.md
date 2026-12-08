@@ -200,6 +200,10 @@ with height (never the coordinates in the summary). LXMF delivery: display
 name and stamp cost. rrcd hubs (`rrc.hub`, Reticulum Relay Chat; a CBOR map,
 read with a bounded CBOR decoder): the hub name and protocol version, e.g.
 `RRC hub · "MyHub" · rrc v1`. NomadNet and other printable app data: the text.
+Also known by name (schema version 11): `lxst.telephony` (LXST voice calls:
+rnphone, Sideband, Columba; no app data), `call.audio` (MeshChat calls; the
+display name), `retibbs.bbs` (RetiBBS; JSON `{"server_name": ...}`), and the
+RNS utilities `rncp.receive`, `rnx.execute` and `rnsh`.
 A valid discovery announce sets its destination's lat, lon, height and
 `pos_source = 'discovery'`; the newest announce wins. The map shows each node
 at its newest announced position, and observers at the position they report

@@ -10,17 +10,20 @@ import (
 // effort. NomadNet nodes announce a plain UTF-8 name; LXMF delivery
 // destinations announce a msgpack array whose first element is the name
 // (older versions sent the name as plain bytes); rrcd hubs a CBOR map with
-// the hub's name. Returns "" if none is found.
+// the hub's name; RetiBBS servers JSON with the server's name; MeshChat
+// calls the plain name. Returns "" if none is found.
 func DisplayName(nameHash, appData []byte) string {
 	if len(appData) == 0 {
 		return ""
 	}
-	// rrcd hubs announce a CBOR map with the hub's name
-	if WellKnownName(nameHash) == "rrc.hub" {
+	switch WellKnownName(nameHash) {
+	case "rrc.hub": // a CBOR map with the hub's name
 		if h, ok := ParseRRCHub(appData); ok {
 			return clean(h.Name)
 		}
 		return ""
+	case "retibbs.bbs": // JSON with the server's name
+		return RetiBBSName(appData)
 	}
 	if b := appData[0]; b > 0x90 && b <= 0x9f { // non-empty fixarray
 		if s, ok := msgpackString(appData[1:]); ok {

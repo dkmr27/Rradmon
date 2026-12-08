@@ -239,4 +239,20 @@ CREATE TABLE node_names (
 UPDATE destinations SET app_name = 'rrc.hub', info = NULL, info_t = NULL
 	WHERE name_hash = X'ac9fd3a81e4036f86e1d';
 `,
+	// 11: more well-known apps (see reticulum.wellKnownNames): name the
+	// destinations already stored and rebuild their summaries and names from
+	// their latest announce
+	`
+UPDATE destinations SET app_name = CASE hex(name_hash)
+		WHEN 'D11F60FDEF3493FF0588' THEN 'lxst.telephony'
+		WHEN 'DB370F50A7F92E5E51F6' THEN 'call.audio'
+		WHEN '3E4BCDFC941D6F4FC33E' THEN 'rncp.receive'
+		WHEN '9C4442C20C25B02A7659' THEN 'rnx.execute'
+		WHEN 'E8126712FFBD9C8CE5E0' THEN 'rnsh'
+		WHEN '31436BDE96387D60F4F5' THEN 'retibbs.bbs'
+	END, info = NULL, info_t = NULL
+	WHERE hex(name_hash) IN ('D11F60FDEF3493FF0588', 'DB370F50A7F92E5E51F6',
+		'3E4BCDFC941D6F4FC33E', '9C4442C20C25B02A7659', 'E8126712FFBD9C8CE5E0',
+		'31436BDE96387D60F4F5');
+`,
 }
