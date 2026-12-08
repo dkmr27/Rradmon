@@ -1,18 +1,43 @@
 # Rradmon
 
-A monitor for Reticulum LoRa networks. Plug in an RNode and Rradmon shows what
-the network around you is doing: every packet heard with its RSSI and SNR, the
-nodes and their announces, channel noise and utilisation, and a map of nodes
-whose position is known. Everything is stored in a local SQLite database, so
-there is history as well as a live view.
-
-More receivers can join over MQTT: ESP32 observers or other PCs with an RNode
-each report what they hear, and Rradmon combines them, so you can see which
-receiver heard which node and how well.
+A monitor for Reticulum LoRa networks. Rradmon shows what the network around
+you is doing: every packet heard with its RSSI and SNR, the nodes and their
+announces, channel noise and utilisation, and a map of nodes whose position is
+known. Everything is stored in a local SQLite database, so there is history as
+well as a live view.
 
 Rradmon only listens. It never transmits on the radio.
 
 Status: early (0.4.0). It runs well on the author's bench; expect rough edges.
+
+## How it hears the network
+
+Rradmon itself is one program with a web UI. What it hears comes from
+receivers, called observers. It can use any mix of these:
+
+```
+RNode on USB ───────────────────────┐
+Rrobs (ESP32, Wi-Fi) ───┐           │
+Rrnodemon (beside rnsd)─┼── MQTT ───┴──> rradmon run ──> database ──> web UI
+rradmon observe ────────┘
+```
+
+MQTT goes through a broker such as Mosquitto, or through Rradmon's built-in
+one.
+
+| Observer | What it is | Radio | Reaches Rradmon by | Hears |
+|---|---|---|---|---|
+| **RNode on USB** | An RNode plugged into the machine running Rradmon | A dedicated RNode | USB serial | Every frame, including the halves of split packets |
+| **[Rrobs](https://github.com/dkmr27/Rrobs)** | Receive-only firmware for ESP32-S3 boards with an SX1262 (Heltec V3, V4, LilyGO T3S3, XIAO S3) | The board's own | Wi-Fi and MQTT, or USB like an RNode | Every frame, including split halves |
+| **[Rrnodemon](https://github.com/dkmr27/Rrnodemon)** | A small Python program between rnsd and the RNode rnsd already uses | None extra: it shares rnsd's RNode, which keeps working as before | MQTT | Whole packets only (the RNode joins split packets itself) |
+| **`rradmon observe`** | Rradmon on another PC or Raspberry Pi, publishing what its RNode hears | A dedicated RNode | MQTT | Every frame, including split halves |
+
+Start with one and add more whenever you like. With several, Rradmon matches
+what each one heard, so you can see which observer heard which node, and how
+well. All observers must listen on the same channel (frequency, bandwidth,
+spreading factor and coding rate) as Rradmon; it ignores any that do not.
+
+Getting started with each is below, after Install.
 
 ## What you see
 
@@ -42,7 +67,9 @@ so Rradmon shows what is visible on air and makes the best of it.
 
 ## Requirements
 
-- An RNode. Tested with RNode firmware 1.86 on a LilyGO T3S3 (ESP32) and on
+- At least one observer from the table above.
+- For an RNode on USB (or with `rradmon observe`): tested with RNode firmware
+  1.86 on a LilyGO T3S3 (ESP32) and on
   an nRF52 board. Rradmon uses the RNode's promiscuous mode, which also shows
   split frames, but on nRF52 boards (RAK4631 and others) firmware 1.86 turns
   it on and then delivers nothing. Use `-promisc=false` there: you then see
@@ -50,8 +77,8 @@ so Rradmon shows what is visible on air and makes the best of it.
   channel is busy but promiscuous mode has delivered nothing for two minutes.
 - Windows, macOS or Linux, including a Raspberry Pi. Nothing else to install.
   A Docker image is also available for servers (see Docker).
-- Optional: an MQTT broker (such as Mosquitto) if you want more than one
-  receiver.
+- For observers over MQTT: a broker such as Mosquitto, or Rradmon's built-in
+  one (`-mqtt-listen`), which needs nothing else installed.
 
 ## Install
 
@@ -138,7 +165,20 @@ sudo chown -R rradmon /var/lib/rradmon
 sudo systemctl start rradmon
 ```
 
-## Quick start
+## Getting started
+
+The examples use the defaults for the radio channel: 925.875 MHz, 250 kHz,
+SF9, CR 4/5 (an AU915 network). Set yours with `-freq` and `-bw` (in Hz),
+`-sf` and `-cr`, and give each observer the same channel.
+
+Each way of running Rradmon below opens the web UI at http://localhost:8080
+on the machine it runs on, and keeps its database in `rradmon.db` in the
+current folder (`-db` to choose another). Press Ctrl+C to stop; run the same
+command again to carry on with the same database. To run it as a service
+instead, see [As a service on Linux](#as-a-service-on-linux-raspberry-pi-and-others),
+which asks for the same choices.
+
+### An RNode on this computer
 
 Find the RNode's serial port:
 
@@ -155,37 +195,123 @@ rradmon run -port COM5 -freq 925875000 -bw 250000 -sf 9 -cr 5
 ```
 
 Open http://localhost:8080 in a browser. Packets appear as they are heard.
-The database is `rradmon.db` in the current folder (`-db` to choose another).
-Press Ctrl+C to stop; run the same command again to carry on with the same
-database.
-
-The radio settings must match the network you want to hear. The defaults are
-925.875 MHz, 250 kHz, SF9, CR 4/5 (an AU915 network), so set yours with
-`-freq`, `-bw`, `-sf` and `-cr`.
-
 To place your own receiver on the map, add `-lat` and `-lon`, or set its
 position by hand in the UI.
 
-## Several receivers over MQTT
+An Rrobs board plugged in by USB works here too, in place of the RNode: it
+answers like a receive-only RNode.
 
-Observers publish every LoRa frame they hear to an MQTT broker; Rradmon
-subscribes and combines them. Two kinds of observer exist:
+### Rrobs boards over Wi-Fi
 
-- **Rrobs**, a separate receive-only firmware for the Heltec V3 (ESP32 with
-  SX1262), which connects over Wi-Fi.
-- **`rradmon observe`** on any PC or Raspberry Pi with an RNode attached.
-
-An observer on a Raspberry Pi:
+Rrobs boards publish to MQTT. The simplest broker is Rradmon's built-in one.
+Put a password for the observers in a file, say `observers.pass`, and start
+Rradmon listening on your network:
 
 ```
-rradmon observe -port /dev/ttyUSB0 -id garden-pi -mqtt tcp://192.168.1.10:1883 -mqtt-user garden-pi -mqtt-pass-file broker.pass
+rradmon run -mqtt-listen 0.0.0.0:1883 -mqtt-listen-user observers -mqtt-listen-pass-file observers.pass
 ```
 
-The Rradmon server, reading the broker and, if you like, its own RNode too:
+(Add `-port` as well if this machine has its own RNode.) Then build and
+flash Rrobs with [PlatformIO](https://platformio.org/), using the environment
+for your board from the [Rrobs README](https://github.com/dkmr27/Rrobs#boards),
+for example a Heltec V3:
+
+```
+git clone https://github.com/dkmr27/Rrobs
+cd Rrobs
+pio run -e heltec_v3_sx1262 -t upload --upload-port COM7
+```
+
+Set it up from a phone: with no Wi-Fi network set, the board opens a
+network called `Rrobs-setup-XXXX`, with its password on the board's display
+and serial console. Join it, and the settings page opens (or browse to
+http://192.168.4.1). Choose your Wi-Fi network, set the broker to
+`mqtt://<this machine's address>:1883` with user `observers` and the
+password, and save and reboot. Or type the same on its serial console, at
+115200 baud:
+
+```
+set wifi.ssid MyNetwork
+set wifi.pass my wifi password
+set mqtt.uri mqtt://192.168.1.10:1883
+set mqtt.user observers
+set mqtt.pass the observers password
+set radio 925.875,250,9,5
+reboot
+```
+
+The board shows up on the Observers tab within a minute. Its README covers
+the supported boards, the settings, its own web page and the display.
+
+### Rrnodemon beside rnsd
+
+If rnsd already uses an RNode, Rrnodemon lets Rradmon hear through it
+without another radio: it sits between rnsd and the RNode and passes
+everything through. It needs Python 3 on the machine running rnsd (which has
+pyserial already) and paho-mqtt.
+
+With Rradmon on the same machine, its built-in broker needs no password when
+it listens on `127.0.0.1` only:
+
+```
+rradmon run -mqtt-listen 127.0.0.1:1883
+```
+
+Then, on a Linux machine with systemd (Slackware works too):
+
+```
+git clone https://github.com/dkmr27/Rrnodemon
+cd Rrnodemon
+sudo ./install.sh
+```
+
+Press Enter at the MQTT user prompt (the built-in broker on `127.0.0.1` needs
+no login). In `/etc/rrnodemon/rrnodemon.conf`, set the RNode's port and the
+broker:
+
+```ini
+[rnode]
+port = /dev/ttyACM0
+
+[mqtt]
+uri = mqtt://127.0.0.1:1883
+```
+
+Start it (`sudo systemctl start rrnodemon`), then in rnsd's config point the
+RNode interface at Rrnodemon instead of the serial port, keeping its radio
+settings, and restart rnsd:
+
+```ini
+  [[RNode]]
+    type = RNodeInterface
+    port = tcp://127.0.0.1
+    ...
+```
+
+The observer appears as `rrnodemon-<host name>`. Rrnodemon reports whole
+packets only: the RNode joins split packets before rnsd sees them, so the
+halves are not reported. Its [README](https://github.com/dkmr27/Rrnodemon)
+covers a Rradmon on another machine, the observer id and position, and
+installing without the installer.
+
+### `rradmon observe` on another machine
+
+Any PC or Raspberry Pi with an RNode can be an observer: run Rradmon there
+as `rradmon observe`, publishing to the broker your Rradmon server reads.
+With the server's built-in broker from the Rrobs example above:
+
+```
+rradmon observe -port /dev/ttyUSB0 -id garden-pi -mqtt tcp://192.168.1.10:1883 -mqtt-user observers -mqtt-pass-file observers.pass
+```
+
+Or with a broker of your own, such as Mosquitto, and the server reading it
+(and, if you like, its own RNode too):
 
 ```
 rradmon run -mqtt tcp://192.168.1.10:1883 -mqtt-user rradmon -mqtt-pass-file broker.pass -port COM5
 ```
+
+## More about MQTT
 
 - Give each observer a stable, unique `-id`; it is how Rradmon tells them
   apart.
