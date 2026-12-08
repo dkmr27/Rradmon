@@ -463,9 +463,14 @@ function stampCell(a) {
   if (a.stamp_value == null) return '<span class="muted" title="No network stamp: RNS before 1.6.1, or stamps turned off">none</span>';
   const v = a.stamp_value.toFixed(1);
   const low = a.stamp_value < 23.5;
-  let s = low ? `<span class="tag bad" title="Below 23.5, the value RNS 1.6.2 requires by default">${v}</span>` : v;
-  if (a.lr_cost > 0) s += ` <span class="muted small" title="Link request cost this destination asks for">· link ${a.lr_cost.toFixed(1)}</span>`;
-  return s;
+  return low ? `<span class="tag bad" title="Below 23.5, the value RNS 1.6.2 requires by default">${v}</span>` : v;
+}
+// The link request cost a stamped announce asks for (RNS default 12.5).
+// Unstamped announces carry none.
+function linkCostCell(a) {
+  if (a.stamp_value == null) return '<span class="muted">–</span>';
+  if (!(a.lr_cost > 0)) return '<span class="muted" title="Links to this destination need no stamp">none</span>';
+  return a.lr_cost.toFixed(1);
 }
 async function loadNodes() {
   lastNodesRefresh = Date.now();
@@ -621,12 +626,12 @@ function renderNodePage(d) {
       <td class="num">${x.announces}</td><td class="num">${x.last_hops ?? "–"}</td><td>${ago(x.last_seen)}</td></tr>`).join("") ||
       '<tr><td colspan="7" class="muted">Seen only as a relay (its transport ID); it has not announced a destination here.</td></tr>'}</tbody></table></div>
     <h3>Announce history</h3>
-    <div class="table-wrap"><table><thead><tr><th>Time</th><th>App</th><th class="num">Hops</th><th>Signature</th><th title="Network stamp (RNS 1.6 and later): its value, and the link request cost the destination asks for">Stamp</th><th class="num">Copies heard</th><th class="num">Last relay after</th></tr></thead>
+    <div class="table-wrap"><table><thead><tr><th>Time</th><th>App</th><th class="num">Hops</th><th>Signature</th><th title="Network stamp (RNS 1.6 and later): how much work it took. RNS makes stamps of at least 25 and, from 1.6.2, drops announces below 23.5 by default">Stamp</th><th title="The stamp value this destination asks of anyone opening a link to it (RNS default 12.5)">Link requests cost</th><th class="num">Copies heard</th><th class="num">Last relay after</th></tr></thead>
     <tbody>${(d.announce_history || []).map((a) => `<tr><td>${new Date(a.t).toLocaleString()}</td><td>${esc(a.app.replace(/^rnstransport\./, ""))}</td>
       <td class="num">${a.hops}</td><td>${a.valid === "valid" ? "valid" : `<span class="tag bad">${esc(a.valid)}</span>`}</td>
-      <td>${stampCell(a)}</td>
+      <td>${stampCell(a)}</td><td>${linkCostCell(a)}</td>
       <td class="num">${a.copies}</td><td class="num">${a.copies > 1 ? dur(a.max_delay) : "–"}</td></tr>`).join("") ||
-      '<tr><td colspan="7" class="muted">No announces from this identity.</td></tr>'}</tbody></table></div>`;
+      '<tr><td colspan="8" class="muted">No announces from this identity.</td></tr>'}</tbody></table></div>`;
 
   const choose = (v) => { heardBy = v; store("rradmon.heardBy", v); renderNodePage(lastNodeData); };
   $("#heardBy").onchange = (e) => choose(e.target.value);
