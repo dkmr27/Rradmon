@@ -54,8 +54,7 @@ func TestRRCHubAnnounce(t *testing.T) {
 	_, err = st.DB.Exec(`UPDATE destinations SET app_name = NULL, display_name = NULL,
 		info = 'Announce · 40 bytes of app data' WHERE identity_hash = ?`, ident)
 	must(t, err)
-	_, err = st.DB.Exec(`PRAGMA user_version = 9`)
-	must(t, err)
+	downgrade(t, st, 9)
 	st.Close()
 
 	st, err = store.Open(dir + "/t.db")

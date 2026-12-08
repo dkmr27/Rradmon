@@ -170,6 +170,27 @@ Announce validation (v1, as RNS `Identity.validate_announce`):
 Store the result as `sig_valid` (1 valid, 0 bad signature, 2 hash mismatch).
 Invalid announces are kept and shown flagged, never used to name or place a node.
 
+Network stamps (RNS 1.6+; sent by default from 1.6.1, required by default
+from 1.6.2). A stamped announce ends its app data with an 18-byte extension,
+which the signature covers:
+`0xC1 || flags (1) || stamp (14) || link request cost: fraction (1) || integer (1)`.
+The top bit of the last byte is reserved and must be clear, and the cost is at
+most 100 (in 1/256ths). The stamp's value is RNS `Stamps.stamp_value` over
+`dest_hash || public_key || name_hash` with no workblock expansion: the
+leading zero bits of `SHA-256(material || stamp)`, with a fraction in 1/256ths
+from RNS's 256-entry table (`internal/reticulum/stamptab.go`, checked against
+RNS's digest). RNS takes the extension off before apps see the app data when
+the stamp meets the receiver's required value (23.5 by default); it never
+makes destination stamps below 25. Rradmon takes it off when the extension is
+well formed and the value is at least 16, so every app-data decoder sees what
+the app sent, and stores the extension, value and cost apart (schema version
+12, which also splits announces stored before). The node page shows each
+announce's stamp value, flagged below 23.5, and the link request cost.
+Verified 2026-12-08 on a live rnstransport.probe announce: value 25.74, link
+cost 12.5. Path requests (stamp appended to their data) and link requests
+(stamp built into the key) need nothing: Rradmon does not read their bodies,
+and link request sizes are unchanged.
+
 The random hash is 5 random bytes + a 5-byte big-endian Unix timestamp (seconds)
 of when the announce was made. That gives announce age at reception, which
 measures how long relays queued it. It depends on the announcing node's clock,
@@ -398,7 +419,8 @@ destinations (hash BLOB(16) PK, identity_hash BLOB(16), name_hash BLOB(10),
             lat, lon, pos_source)                               -- pos_source: discovery|manual|null
 announces  (id INTEGER PK, packet_id, dest_hash, identity_hash, public_key BLOB(64),
             name_hash, random_hash, ratchet BLOB, app_data BLOB, t_rx, hops,
-            sig_valid INTEGER, t_announced)                     -- t_announced from random hash
+            sig_valid INTEGER, t_announced,                     -- t_announced from random hash
+            stamp BLOB, stamp_value REAL, lr_cost REAL)         -- network stamp (see announce validation); app_data without it
 node_stats_hourly (dest_hash, observer_id, hour, rx_count, rssi_min, rssi_avg,
             rssi_max, snr_min, snr_avg, snr_max, announces)     -- PK (dest_hash, observer_id, hour)
 channel_stats (observer_id, t_rx, airtime_s, airtime_l, util_s, util_l,

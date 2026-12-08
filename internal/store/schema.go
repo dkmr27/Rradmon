@@ -256,4 +256,14 @@ UPDATE destinations SET app_name = CASE hex(name_hash)
 		'3E4BCDFC941D6F4FC33E', '9C4442C20C25B02A7659', 'E8126712FFBD9C8CE5E0',
 		'31436BDE96387D60F4F5', 'ADFEE72EB5FDAAE1F30C');
 `,
+	// 12: network stamps (RNS 1.6+). A stamped announce's app data ends in an
+	// 18-byte extension holding the stamp and the link request cost. app_data
+	// now holds the app data without it (as RNS gives it to apps); the
+	// extension, the stamp's value and the cost are kept apart. Announces
+	// stored before are split when the database is opened (splitOldStamps).
+	`
+ALTER TABLE announces ADD COLUMN stamp       BLOB;  -- the 18-byte extension, as sent
+ALTER TABLE announces ADD COLUMN stamp_value REAL;
+ALTER TABLE announces ADD COLUMN lr_cost     REAL;  -- link request cost asked for, 0 for none
+`,
 }

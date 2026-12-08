@@ -56,8 +56,7 @@ func TestMoreAppAnnounces(t *testing.T) {
 	_, err = st.DB.Exec(`UPDATE destinations SET app_name = NULL, display_name = NULL,
 		info = 'Announce · some bytes of app data'`)
 	must(t, err)
-	_, err = st.DB.Exec(`PRAGMA user_version = 10`)
-	must(t, err)
+	downgrade(t, st, 10)
 	st.Close()
 
 	st, err = store.Open(dir + "/t.db")

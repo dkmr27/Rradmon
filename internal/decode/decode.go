@@ -159,6 +159,12 @@ func Describe(it Item, items []Item) string {
 		if len(a.AppData) > 0 {
 			s += fmt.Sprintf(", app data %dB", len(a.AppData))
 		}
+		if st := a.Stamp; st != nil {
+			s += fmt.Sprintf(", stamp %.1f", st.Value)
+			if st.LRCost > 0 {
+				s += fmt.Sprintf(" (link cost %.1f)", st.LRCost)
+			}
+		}
 	} else if it.Err != nil {
 		s += fmt.Sprintf(" (%v)", it.Err)
 	}

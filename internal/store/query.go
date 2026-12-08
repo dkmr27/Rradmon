@@ -398,6 +398,10 @@ type AnnounceRow struct {
 	Valid    string    `json:"valid"`
 	Copies   int64     `json:"copies"`    // receptions of this announce
 	MaxDelay int64     `json:"max_delay"` // ms, latest relayed copy
+	// Network stamp (RNS 1.6+): its value and the link request cost the
+	// destination asks for; nil for an unstamped announce
+	StampValue *float64 `json:"stamp_value,omitempty"`
+	LRCost     *float64 `json:"lr_cost,omitempty"`
 }
 
 type SignalPoint struct {
@@ -461,7 +465,8 @@ func (s *Store) Node(identHex string, now time.Time) (*NodeDetail, error) {
 
 	rows, err = s.DB.Query(`SELECT a.t_rx, a.dest_hash, COALESCE(dd.app_name, hex(a.name_hash)), a.hops, a.sig_valid,
 		(SELECT COUNT(*) FROM receptions r WHERE r.packet_id = a.packet_id),
-		(SELECT MAX(delay_ms) FROM receptions r WHERE r.packet_id = a.packet_id)
+		(SELECT MAX(delay_ms) FROM receptions r WHERE r.packet_id = a.packet_id),
+		a.stamp_value, a.lr_cost
 		FROM announces a LEFT JOIN destinations dd ON dd.hash = a.dest_hash
 		WHERE a.identity_hash = ? ORDER BY a.t_rx DESC LIMIT 200`, ident)
 	if err != nil {
@@ -472,7 +477,7 @@ func (s *Store) Node(identHex string, now time.Time) (*NodeDetail, error) {
 		var t int64
 		var dh []byte
 		var v int64
-		if err := rows.Scan(&t, &dh, &r.App, &r.Hops, &v, &r.Copies, &r.MaxDelay); err != nil {
+		if err := rows.Scan(&t, &dh, &r.App, &r.Hops, &v, &r.Copies, &r.MaxDelay, &r.StampValue, &r.LRCost); err != nil {
 			rows.Close()
 			return nil, err
 		}

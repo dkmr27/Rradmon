@@ -32,13 +32,17 @@ func (v Validity) String() string {
 
 // Announce is the unencrypted body of an ANNOUNCE packet. Slices alias the packet.
 type Announce struct {
-	Dest         []byte
-	PublicKey    []byte
-	NameHash     []byte
-	RandomHash   []byte
-	Ratchet      []byte // nil unless the context flag is set
-	Signature    []byte
+	Dest       []byte
+	PublicKey  []byte
+	NameHash   []byte
+	RandomHash []byte
+	Ratchet    []byte // nil unless the context flag is set
+	Signature  []byte
+	// AppData is the app data as the app sees it: without a network stamp,
+	// nil if there is none. RawAppData is as sent (the signature covers it).
 	AppData      []byte
+	RawAppData   []byte
+	Stamp        *Stamp // nil unless the announce carries a network stamp (RNS 1.6+)
 	IdentityHash []byte
 	// Emitted is when the announcer says it made the announce: Reticulum puts
 	// a 5-byte Unix time in the second half of the random hash. Zero if the
@@ -72,7 +76,11 @@ func ParseAnnounce(p *Packet) (*Announce, error) {
 		a.Ratchet = take(ratchetLen)
 	}
 	a.Signature = take(sigLen)
-	a.AppData = d[at:]
+	a.RawAppData = d[at:]
+	a.AppData, a.Stamp = SplitStamp(a.Dest, a.PublicKey, a.NameHash, a.RawAppData)
+	if len(a.AppData) == 0 {
+		a.AppData = nil
+	}
 
 	ih := sha256.Sum256(a.PublicKey)
 	a.IdentityHash = ih[:HashLen]
@@ -90,13 +98,13 @@ func ParseAnnounce(p *Packet) (*Announce, error) {
 }
 
 func (a *Announce) validate() Validity {
-	signed := make([]byte, 0, HashLen+pubKeyLen+nameHashLen+randomHashLen+len(a.Ratchet)+len(a.AppData))
+	signed := make([]byte, 0, HashLen+pubKeyLen+nameHashLen+randomHashLen+len(a.Ratchet)+len(a.RawAppData))
 	signed = append(signed, a.Dest...)
 	signed = append(signed, a.PublicKey...)
 	signed = append(signed, a.NameHash...)
 	signed = append(signed, a.RandomHash...)
 	signed = append(signed, a.Ratchet...)
-	signed = append(signed, a.AppData...)
+	signed = append(signed, a.RawAppData...)
 	if !ed25519.Verify(ed25519.PublicKey(a.PublicKey[32:]), signed, a.Signature) {
 		return BadSignature
 	}

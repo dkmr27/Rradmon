@@ -184,10 +184,16 @@ func recordAnnounce(tx *sql.Tx, r Reception, out Recorded) error {
 		if !a.Emitted.IsZero() {
 			tAnn = ms(a.Emitted)
 		}
+		var stamp, stampValue, lrCost any
+		if s := a.Stamp; s != nil {
+			stamp, stampValue, lrCost = s.Ext, s.Value, s.LRCost
+		}
 		if _, err := tx.Exec(`INSERT INTO announces (packet_id, dest_hash, identity_hash, public_key, name_hash,
-			random_hash, ratchet, app_data, t_rx, hops, sig_valid, t_announced) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`,
+			random_hash, ratchet, app_data, t_rx, hops, sig_valid, t_announced, stamp, stamp_value, lr_cost)
+			VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
 			out.PacketID, a.Dest, a.IdentityHash, a.PublicKey, a.NameHash, a.RandomHash,
-			nullBytes(a.Ratchet), nullBytes(a.AppData), t, r.Packet.Hops, a.Validity, tAnn); err != nil {
+			nullBytes(a.Ratchet), nullBytes(a.AppData), t, r.Packet.Hops, a.Validity, tAnn,
+			stamp, stampValue, lrCost); err != nil {
 			return err
 		}
 	}
