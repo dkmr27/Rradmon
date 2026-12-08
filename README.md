@@ -154,16 +154,38 @@ Pressing Enter keeps the value shown in brackets. The settings are kept in
 - **Remove:** `sudo sh install.sh --uninstall` removes the program and the
   service. It leaves the database, the settings and the `rradmon` user.
 
-To keep the data of an earlier Rradmon, stop it (Ctrl+C), install, then
-replace the new, empty database with the old one:
+#### Moving a database you already have into the service
 
-```
-sudo systemctl stop rradmon
-sudo rm -f /var/lib/rradmon/rradmon.db*
-sudo cp rradmon.db /var/lib/rradmon/
-sudo chown -R rradmon /var/lib/rradmon
-sudo systemctl start rradmon
-```
+Updates never need this: the installer keeps the service's database. It is
+for when you ran Rradmon by hand before (with its `rradmon.db` in some
+folder) and want the service to carry on with that data instead of the new
+database the install started.
+
+1. Stop the Rradmon you ran by hand with Ctrl+C, and wait for it to exit, so
+   everything it heard is written to the file. It is fine if a
+   `rradmon.db-wal` file is left next to `rradmon.db`; it is copied with it.
+2. If the database is on another machine, copy `rradmon.db` (and
+   `rradmon.db-wal`, if there is one) to this one first, for example with
+   `scp`.
+3. Set the service's new database aside, copy yours in its place, and start
+   the service again. Replace `/home/pi/rradmon` with the folder your
+   database is in:
+
+   ```
+   sudo systemctl stop rradmon
+   sudo mkdir -p /var/lib/rradmon/set-aside
+   sudo sh -c 'mv /var/lib/rradmon/rradmon.db* /var/lib/rradmon/set-aside/'
+   sudo cp /home/pi/rradmon/rradmon.db* /var/lib/rradmon/
+   sudo chown -R rradmon /var/lib/rradmon
+   sudo systemctl start rradmon
+   ```
+
+Your original files stay where they were: keep them as a backup until you
+are happy, because a newer Rradmon upgrades a database when it opens it, and
+an older version may not read it afterwards. The admin password is stored
+in the database, so the one you set while installing is in the set-aside
+copy; yours applies now (set it again with the command above if needed).
+When all is well, delete `/var/lib/rradmon/set-aside`.
 
 ## Getting started
 
