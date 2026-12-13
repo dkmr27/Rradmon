@@ -217,6 +217,7 @@ func init() {
 		"rnx.execute",    // rnx remote commands (RNS utility)
 		"rnsh",           // rnsh remote shell
 		"retibbs.bbs",    // RetiBBS bulletin board servers
+		"urns.probe",     // micropython-reticulum (urns) nodes' rnprobe responder
 	} {
 		wellKnownNames[string(NameHash(n))] = n
 	}

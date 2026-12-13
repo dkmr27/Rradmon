@@ -227,7 +227,9 @@ display name), `retibbs.bbs` (RetiBBS; JSON `{"server_name": ...}`), and the
 RNS utilities `rncp.receive`, `rnx.execute` and `rnsh` (rnsh's service name
 picks only the identity file; the destination is always `rnsh`), and
 `rnstransport.network`, which a transport node with a network identity
-announces with its other management destinations.
+announces with its other management destinations. Schema version 13 adds
+`urns.probe`, the rnprobe responder of micropython-reticulum (urns) nodes such
+as reticulum-tdeck; it announces at start and then hourly by default.
 A valid discovery announce sets its destination's lat, lon, height and
 `pos_source = 'discovery'`; the newest announce wins. The map shows each node
 at its newest announced position, and observers at the position they report

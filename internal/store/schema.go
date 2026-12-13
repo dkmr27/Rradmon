@@ -266,4 +266,10 @@ ALTER TABLE announces ADD COLUMN stamp       BLOB;  -- the 18-byte extension, as
 ALTER TABLE announces ADD COLUMN stamp_value REAL;
 ALTER TABLE announces ADD COLUMN lr_cost     REAL;  -- link request cost asked for, 0 for none
 `,
+	// 13: urns.probe (see reticulum.wellKnownNames): name the destinations
+	// already stored and rebuild their summaries from their latest announce
+	`
+UPDATE destinations SET app_name = 'urns.probe', info = NULL, info_t = NULL
+	WHERE hex(name_hash) = '5789EB59DD46F341350F';
+`,
 }

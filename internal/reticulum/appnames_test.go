@@ -18,6 +18,7 @@ func TestMoreAppNames(t *testing.T) {
 		{"rnsh", "", "rnsh", ""},
 		{"rnstransport.network", "", "Network identity", ""},
 		{"retibbs.bbs", `{"server_name": "Bench BBS"}`, `RetiBBS · "Bench BBS"`, "Bench BBS"},
+		{"urns.probe", "", "Probe (urns)", ""},
 	} {
 		nh := NameHash(c.name)
 		if got := WellKnownName(nh); got != c.name {

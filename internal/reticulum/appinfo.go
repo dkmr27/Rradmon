@@ -157,6 +157,8 @@ func AppLabel(nameHash []byte) string {
 		return "rnsh"
 	case "retibbs.bbs":
 		return "RetiBBS"
+	case "urns.probe":
+		return "Probe (urns)"
 	}
 	return ""
 }
