@@ -396,7 +396,7 @@ type AnnounceRow struct {
 	App      string    `json:"app"`
 	Hops     int64     `json:"hops"`
 	Valid    string    `json:"valid"`
-	Copies   int64     `json:"copies"`    // receptions of this announce
+	Copies   int64     `json:"copies"`    // receptions of this announce still stored (0: expired)
 	MaxDelay int64     `json:"max_delay"` // ms, latest relayed copy
 	// Network stamp (RNS 1.6+): its value and the link request cost the
 	// destination asks for; nil for an unstamped announce
@@ -463,9 +463,10 @@ func (s *Store) Node(identHex string, now time.Time) (*NodeDetail, error) {
 	}
 	rows.Close()
 
+	// Announces are kept longer than receptions, so an old one may have none left
 	rows, err = s.DB.Query(`SELECT a.t_rx, a.dest_hash, COALESCE(dd.app_name, hex(a.name_hash)), a.hops, a.sig_valid,
 		(SELECT COUNT(*) FROM receptions r WHERE r.packet_id = a.packet_id),
-		(SELECT MAX(delay_ms) FROM receptions r WHERE r.packet_id = a.packet_id),
+		COALESCE((SELECT MAX(delay_ms) FROM receptions r WHERE r.packet_id = a.packet_id), 0),
 		a.stamp_value, a.lr_cost
 		FROM announces a LEFT JOIN destinations dd ON dd.hash = a.dest_hash
 		WHERE a.identity_hash = ? ORDER BY a.t_rx DESC LIMIT 200`, ident)

@@ -23,7 +23,7 @@ function dur(msv) {
 }
 async function api(path) {
   const r = await fetch(path, { headers: { Accept: "application/json" } });
-  if (!r.ok) throw new Error(`${path}: ${r.status}`);
+  if (!r.ok) throw Object.assign(new Error(`${path}: ${r.status}`), { status: r.status });
   return r.json();
 }
 function store(key, val) { try { if (val === undefined) return localStorage.getItem(key); localStorage.setItem(key, val); } catch { return null; } }
@@ -524,8 +524,12 @@ let lastNodeData = null;
 let heardBy = store("rradmon.heardBy") || "";
 async function loadNodePage(id) {
   let d;
-  try { d = await api(`/api/nodes/${id}`); } catch {
-    $("#nodePage").innerHTML = `<p class="empty">No node with identity <span class="mono">${esc(id)}</span>.</p>`;
+  try { d = await api(`/api/nodes/${id}`); } catch (e) {
+    if (currentNode !== id) return;
+    const ident = `<span class="mono">${esc(id)}</span>`;
+    $("#nodePage").innerHTML = `<p class="empty">${e.status === 404 ? `No node with identity ${ident}.` :
+      e.status ? `The server could not load node ${ident} (error ${e.status}). Its log has the details.` :
+      `Could not reach the server to load node ${ident}.`}</p>`;
     return;
   }
   if (currentNode !== id) return;
@@ -630,7 +634,7 @@ function renderNodePage(d) {
     <tbody>${(d.announce_history || []).map((a) => `<tr><td>${new Date(a.t).toLocaleString()}</td><td>${esc(a.app.replace(/^rnstransport\./, ""))}</td>
       <td class="num">${a.hops}</td><td>${a.valid === "valid" ? "valid" : `<span class="tag bad">${esc(a.valid)}</span>`}</td>
       <td>${stampCell(a)}</td><td>${linkCostCell(a)}</td>
-      <td class="num">${a.copies}</td><td class="num">${a.copies > 1 ? dur(a.max_delay) : "–"}</td></tr>`).join("") ||
+      <td class="num">${a.copies || `<span class="muted" title="Its receptions are no longer stored: they are kept for less time than announces">–</span>`}</td><td class="num">${a.copies > 1 ? dur(a.max_delay) : "–"}</td></tr>`).join("") ||
       '<tr><td colspan="8" class="muted">No announces from this identity.</td></tr>'}</tbody></table></div>`;
 
   const choose = (v) => { heardBy = v; store("rradmon.heardBy", v); renderNodePage(lastNodeData); };
@@ -1203,7 +1207,7 @@ function drawChart({ el, opts }) {
   const all = opts.series.flatMap((s) => s.pts.filter((p) => p.v != null));
   const legend = opts.series.length > 1
     ? `<div class="legend">${opts.series.map((s) => `<span style="--c:var(${s.color})">${esc(s.name)}</span>`).join("")}</div>`
-    : opts.title ? `<div class="legend"><span style="--c:var(${opts.series[0].color})">${esc(opts.title)} (${esc(opts.unit)})</span></div>` : "";
+    : opts.title ? `<div class="legend"><span style="--c:var(${opts.series[0]?.color || "--s1"})">${esc(opts.title)} (${esc(opts.unit)})</span></div>` : "";
   if (!all.length) { host.innerHTML = legend + `<div class="nodata">No data in this range yet.</div>`; return; }
 
   const W = Math.max(280, host.clientWidth), H = 170, m = { l: 46, r: 12, t: 8, b: 22 };
