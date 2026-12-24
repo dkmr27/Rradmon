@@ -83,6 +83,7 @@ func New(st *store.Store, log *slog.Logger) *Server {
 	s.mux.HandleFunc("PUT /api/admin/observer-pins/{id}", s.admin(s.adminSetObserverPin))
 	s.mux.HandleFunc("DELETE /api/admin/observer-pins/{id}", s.admin(s.adminClearObserverPin))
 	s.mux.HandleFunc("DELETE /api/admin/observers/{id}", s.admin(s.adminForgetObserver))
+	s.mux.HandleFunc("GET /api/packets/{id}", s.packet)
 	s.mux.HandleFunc("GET /api/packets/{id}/observations", s.packetObservations)
 	s.mux.HandleFunc("GET /api/orphans/{id}/observations", s.orphanObservations)
 	return s
@@ -208,6 +209,17 @@ func (s *Server) observerNodes(w http.ResponseWriter, r *http.Request) {
 func idParam(r *http.Request) (int64, bool) {
 	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
 	return id, err == nil && id > 0
+}
+
+// packet: every byte of a packet labelled, for the packet inspector.
+func (s *Server) packet(w http.ResponseWriter, r *http.Request) {
+	id, ok := idParam(r)
+	if !ok {
+		http.Error(w, "bad id", http.StatusBadRequest)
+		return
+	}
+	d, err := s.st.InspectPacket(id)
+	s.writeJSON(w, d, err)
 }
 
 func (s *Server) packetObservations(w http.ResponseWriter, r *http.Request) {

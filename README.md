@@ -45,7 +45,10 @@ Getting started with each is below, after Install.
   observer, RSSI, SNR, hops, relay). Packet type, destination, announce
   details and proofs are decoded where Reticulum leaves them readable.
   Filters narrow it by packet hash, destination, transmitting node (hash or
-  name) and observer, and stay live as new packets arrive.
+  name) and observer, and stay live as new packets arrive. Click a packet to
+  inspect it: every byte in hex, coloured by field, with what each field
+  means. Encrypted parts are labelled but cannot be read. This needs the
+  packet's bytes, so with "Store payloads" off it works for announces only.
 - **Nodes**: every destination heard, searchable by name or hash, with announce
   rates and best signal. A node page has signal history per observer and
   announce history. The admin can give any node a name and a position by hand

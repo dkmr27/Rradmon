@@ -351,3 +351,32 @@ button.hash { white-space: nowrap; font-size: 12px; }
 #pinNameRow { margin-bottom: 10px; }
 #pinNameRow p { margin: 4px 0 0; }
 .by-hand { border-bottom: 1px dotted var(--text-3); }
+
+/* ---------- packet inspector ---------- */
+:root { --pk0: #2a78d6; --pk1: #1baf7a; --pk2: #c98500; --pk3: #d2468c; --pk4: #7b5bd6; --pk5: #1a9fb0; --pk6: #eb6834; --pk7: #6f9a1f; }
+.feed tr.can-inspect { cursor: pointer; }
+button.type.inspect { background: none; border: 0; padding: 0; color: inherit; font-family: inherit; cursor: pointer; }
+.feed tr.can-inspect:hover button.type.inspect { text-decoration: underline; }
+#pktDlg { width: min(1100px, calc(100vw - 32px)); max-height: calc(100vh - 48px); box-sizing: border-box; padding-top: 0; }
+#pktDlg h4 { margin: 0; font-size: 14px; }
+.pkt-head { position: sticky; top: 0; z-index: 1; display: flex; justify-content: space-between; align-items: center; background: var(--surface);
+  margin: 0 -20px 12px; padding: 12px 20px; border-bottom: 1px solid var(--border); }
+.dlg .pkt-head h3 { margin: 0; }
+.pkt-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 8px; }
+.pkt-cards > div { border: 1px solid var(--border); border-radius: 8px; padding: 8px 12px; }
+.pkt-hash { overflow-wrap: anywhere; }
+.pkt-hash button.hash { white-space: normal; text-align: left; }
+.pkt-hex { font-size: 13px; line-height: 1.9; margin: 8px 0 4px; }
+.pkt-hex span { background: color-mix(in srgb, var(--c) 20%, var(--surface)); border-radius: 3px; padding: 2px 3px; cursor: pointer;
+  -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+.pkt-hex span.on { background: color-mix(in srgb, var(--c) 50%, var(--surface)); }
+.pkt-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; margin-top: 12px; }
+.pkt-field { border: 1px solid color-mix(in srgb, var(--c) 45%, var(--surface)); border-left-width: 4px; border-radius: 6px; padding: 8px 12px; margin-top: 8px;
+  background: color-mix(in srgb, var(--c) 7%, var(--surface)); overflow-wrap: anywhere; }
+.pkt-field.on { border-color: var(--c); }
+.pkt-name { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.pkt-value { white-space: pre-line; }
+.pkt-bytes { color: var(--text-2); }
+.pkt-bits { width: 100%; margin-top: 6px; font-size: 12px; border-collapse: collapse; }
+.pkt-bits td { padding: 3px 8px 3px 0; border: 0; border-top: 1px solid var(--border); overflow-wrap: anywhere; }
+@media (max-width: 800px) { .pkt-cols { grid-template-columns: minmax(0, 1fr); } }

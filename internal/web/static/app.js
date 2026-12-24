@@ -169,7 +169,7 @@ function toggleCell(r) {
 }
 function summaryRow(r) {
   const tr = document.createElement("tr");
-  tr.className = "summary";
+  tr.className = r.kind === "orphan" ? "summary" : "summary can-inspect";
   const obs = r.kind === "orphan" && r.observers > 1 ? `${esc(r.observer)} <span class="muted">+${r.observers - 1}</span>` : esc(r.observer);
   const code = framesCode(r);
   tr.innerHTML = `<td class="tog">${toggleCell(r)}</td>
@@ -177,7 +177,8 @@ function summaryRow(r) {
     <td>${hashCell(r)}</td>
     <td class="num">${r.len}</td>
     <td class="fr"><span class="frames ${code}" title="${FRAMES_TITLE[code]}">${code}</span></td>
-    <td><span class="type ${rowType(r)}">${r.kind === "orphan" ? "ORPHAN" : r.type}</span></td>
+    <td>${r.kind === "orphan" ? '<span class="type orphan">ORPHAN</span>'
+      : `<button class="type inspect ${r.type}" title="Inspect this packet">${r.type}</button>`}</td>
     <td class="dest">${destCell(r)}</td>
     <td class="aspect">${aspectCell(r)}</td>
     <td class="obs">${obs}</td>
@@ -377,7 +378,7 @@ async function copyText(text) {
   ta.setAttribute("readonly", "");
   ta.style.position = "fixed";
   ta.style.opacity = "0";
-  document.body.append(ta);
+  ($("dialog[open]") || document.body).append(ta); // outside an open dialog it could not be selected
   ta.select();
   let ok = false;
   try { ok = document.execCommand("copy"); } catch {}
@@ -386,7 +387,81 @@ async function copyText(text) {
 }
 $("#feedTable").addEventListener("click", async (e) => {
   const tog = e.target.closest("button.expand");
-  if (tog) toggleGroup(tog.closest("tbody"));
+  if (tog) { toggleGroup(tog.closest("tbody")); return; }
+  // Anywhere else on a packet's line opens the inspector, except its links
+  // and the end of a text selection
+  const tr = e.target.closest("tr.can-inspect");
+  if (!tr || e.target.closest("a, button:not(.inspect)") || String(getSelection())) return;
+  const r = feed.rows.get(tr.parentElement.dataset.key);
+  if (r) inspectPacket(r).catch(console.error);
+});
+
+// ---------- packet inspector ----------
+// Every byte of a packet, labelled by the server (reticulum.Dissect). The
+// bytes and the fields they belong to share a colour and light up together.
+const PKT_HUES = 8;
+let pktOpen = null; // id of the packet asked for last
+async function inspectPacket(r) {
+  const dlg = $("#pktDlg"), body = $("#pktBody");
+  pktOpen = r.id;
+  $("#pktTitle").textContent = `${r.type} packet`;
+  body.innerHTML = '<p class="muted">Loading…</p>';
+  if (!dlg.open) dlg.showModal();
+  let d;
+  try { d = await api(`/api/packets/${r.id}`); } catch (e) {
+    if (pktOpen === r.id) body.innerHTML = `<p class="err">${e.status === 404 ? "This packet is no longer stored." : "Could not load this packet."}</p>`;
+    return;
+  }
+  if (pktOpen !== r.id) return;
+  const card = (label, value, sub) => `<div><div class="muted small">${label}</div><div>${value}</div><div class="muted small">${sub}</div></div>`;
+  const heard = r.receptions > 1 ? `first of ${r.receptions} receptions` : "1 reception";
+  const cards = `<div class="pkt-cards">
+    ${card("Heard", esc(new Date(r.t).toLocaleString()), `by ${esc(r.observer)}, ${heard}`)}
+    ${card("Signal", `${num(r.rssi, 0)} dBm / ${num(r.snr, 2)} dB`, "RSSI / SNR")}
+    ${card("Size", d.stored ? `${d.hex.length / 2} bytes` : `${r.len} byte${r.len === 1 ? "" : "s"} of payload`, FRAMES_TITLE[framesCode(r)])}
+    ${card("Sent by", fromCell(r.tx, r.tx_name) || "not known", r.hops == null ? "" : `${r.hops} hop${r.hops === 1 ? "" : "s"}`)}
+  </div>
+  <p class="small pkt-hash"><span class="muted">Packet hash</span> ${copyHash(r.full_hash) || "–"}</p>`;
+  if (!d.stored) {
+    body.innerHTML = `${cards}<p>The bytes of this packet were not kept: “Store payloads” was off in the admin settings when it
+      was heard, or stored payloads have been removed since. Announces are always kept.</p>`;
+    return;
+  }
+  const bytes = d.hex.match(/../g);
+  const hexOf = (f) => bytes.slice(f.offset, f.offset + f.len).join(" ");
+  const fieldHtml = (f, i) => `<div class="pkt-field" data-i="${i}" style="--c:var(--pk${i % PKT_HUES})">
+    <div class="pkt-name"><b>${esc(f.name)}</b><span class="muted small">${f.len > 1 ? `bytes ${f.offset}–${f.offset + f.len - 1} · ${f.len} bytes` : `byte ${f.offset}`}</span></div>
+    ${f.label ? `<div>${esc(f.label)}</div>` : ""}${f.value ? `<div class="pkt-value">${esc(f.value)}</div>` : ""}
+    ${f.ref ? `<div>${copyHash(hexOf(f).replaceAll(" ", ""))}</div>` : f.len <= 64 ? `<div class="mono small pkt-bytes">${hexOf(f)}</div>` : ""}
+    ${f.note ? `<div class="muted small">${esc(f.note)}</div>` : ""}
+    ${f.bits ? `<table class="pkt-bits"><tbody>${f.bits.map((b) => `<tr><td>${esc(b.name)}</td><td class="muted">bit${b.range.includes("-") ? "s" : ""} ${esc(b.range.replace("-", "–"))}</td>
+      <td class="mono">${esc(b.bits)}</td><td>${esc(b.value)}</td></tr>`).join("")}</tbody></table>` : ""}
+  </div>`;
+  const column = (title, payload) => `<section><h4>${title}</h4>${d.fields.map((f, i) => (!!f.payload === payload ? fieldHtml(f, i) : "")).join("") ||
+    '<p class="muted small">Nothing after the header.</p>'}</section>`;
+  body.innerHTML = `${cards}
+    <div class="pkt-name"><h4>All bytes</h4><button type="button" class="btn" id="pktCopy">Copy hex</button></div>
+    <div class="pkt-hex mono">${d.fields.map((f, i) => `<span data-i="${i}" style="--c:var(--pk${i % PKT_HUES})" title="${esc(f.name)}">${hexOf(f)}</span>`).join(" ")}</div>
+    <p class="muted small">As ${esc(r.observer)} heard it. Relayed copies differ only in the flags, hops and transport ID.</p>
+    <div class="pkt-cols">${column("Header", false)}${column("Payload", true)}</div>`;
+  $("#pktCopy").onclick = async (e) => {
+    const b = e.currentTarget;
+    b.textContent = (await copyText(d.hex)) ? "Copied" : "Could not copy";
+    setTimeout(() => (b.textContent = "Copy hex"), 1200);
+  };
+  dlg.scrollTop = 0;
+}
+$("#pktClose").onclick = () => $("#pktDlg").close();
+$("#pktDlg").addEventListener("close", () => (pktOpen = null));
+$("#pktDlg").addEventListener("click", (e) => {
+  // The backdrop belongs to the dialog itself; links lead away from it
+  if (e.target === e.currentTarget || e.target.closest("a.node")) { $("#pktDlg").close(); return; }
+  const span = e.target.closest(".pkt-hex [data-i]");
+  if (span) $(`.pkt-field[data-i="${span.dataset.i}"]`).scrollIntoView({ block: "nearest", behavior: "smooth" });
+});
+$("#pktDlg").addEventListener("mouseover", (e) => {
+  const i = e.target.closest("[data-i]")?.dataset.i;
+  $$("#pktDlg [data-i]").forEach((x) => x.classList.toggle("on", x.dataset.i === i));
 });
 // Filters: typing waits a moment before reloading; the observer list fills
 // from the observers known when the menu is opened

@@ -441,6 +441,13 @@ The same setting applies to anything Rradmon later republishes over MQTT
 (`stripped=true`). Turning it off does not rewrite old rows; a one-off
 "strip stored payloads" admin action does that.
 
+Packet inspector: `GET /api/packets/{id}` returns a stored packet as hex, with
+every byte labelled (`reticulum.Dissect`; layouts from RNS 1.6.2). The fields
+are in order and leave no gaps. The bytes are those of the first complete
+reception; relayed copies differ in flags, hops and transport ID. A packet
+whose payload was not kept returns `"stored": false`. Like the live feed, it
+needs no login.
+
 `node_stats_hourly` is filled as receptions arrive (upsert per hour bucket),
 so it does not depend on raw rows still existing.
 
